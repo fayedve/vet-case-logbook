@@ -1,2 +1,7 @@
-# vet-case-logbook
-Case logbook app for a veterinary field visit (دفتر الحالات). Runs in the browser, data stays on the device.
+# دفتر الحالات
+
+تطبيق بسيط لتسجيل الحالات اليومية للكشف البيطري. بيشتغل في المتصفح، والحالات محفوظة على الجهاز نفسه.
+
+الرابط: https://fayedve.github.io/vet-case-logbook/
+
+على Android: افتح الرابط في Chrome ثم القائمة ⋮ واختار تثبيت التطبيق.
