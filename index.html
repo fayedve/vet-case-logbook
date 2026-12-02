@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#1d6b52">
+<meta name="application-name" content="دفتر الحالات">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="دفتر الحالات">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<title>دفتر الحالات اليومية</title>
+<style>
+/* Layout: a vet's field ledger. Cool paper, deep field-green ink, one amber flag for follow-ups due today. */
+:root {
+  --bg: #eef2ef; --surface: #ffffff; --ink: #18231d; --muted: #56665c; --line: #d2dcd5;
+  --accent: #1d6b52; --accent-ink: #ffffff; --soft: #e1ede7;
+  --due: #8f4c00; --due-bg: #fbeed6; --soon: #1f5b93; --soon-bg: #e2edf8; --late: #a3261b; --late-bg: #fbe3df;
+  --font: Tahoma, "Segoe UI", Arial, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-hyv-theme="light"]) {
+    --bg: #0e1512; --surface: #152019; --ink: #e6eee9; --muted: #9bb0a4; --line: #2a3a31;
+    --accent: #5cc49a; --accent-ink: #0b1510; --soft: #1b2e25;
+    --due: #f2b85c; --due-bg: #382810; --soon: #8ab9ea; --soon-bg: #14273a; --late: #ff9d92; --late-bg: #3a1a16;
+  }
+}
+:root[data-hyv-theme="dark"] {
+  --bg: #0e1512; --surface: #152019; --ink: #e6eee9; --muted: #9bb0a4; --line: #2a3a31;
+  --accent: #5cc49a; --accent-ink: #0b1510; --soft: #1b2e25;
+  --due: #f2b85c; --due-bg: #382810; --soon: #8ab9ea; --soon-bg: #14273a; --late: #ff9d92; --late-bg: #3a1a16;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { font-size: 16px; -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 1rem; line-height: 1.6; }
+h1, h2 { margin: 0; text-wrap: balance; }
+h1 { font-size: 1.375rem; font-weight: 800; line-height: 1.2; }
+h2 { font-size: 1.0625rem; font-weight: 800; }
+p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* top bar */
+.top { position: sticky; top: 0; z-index: 5; background: var(--surface); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; }
+.top .sub { font-size: .8125rem; color: var(--muted); }
+.store-warn { background: var(--late-bg); color: var(--late); padding: 10px 16px; font-weight: 700; font-size: .9375rem; line-height: 1.6; }
+
+/* page frame */
+.wrap { max-width: 760px; margin: 0 auto; padding: 16px 16px 120px; display: grid; gap: 16px; min-width: 0; }
+.view { display: grid; gap: 14px; min-width: 0; }
+body.in-sub .wrap { padding-bottom: 40px; }
+
+/* bottom tabs */
+.tabs { position: fixed; inset-inline: 0; bottom: 0; z-index: 6; background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs-in { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.tabs button { min-height: 58px; background: none; border: 0; color: var(--muted); font-weight: 700; font-size: .8125rem; cursor: pointer; padding: 6px 2px; }
+.tabs button[aria-current="page"] { color: var(--accent); box-shadow: inset 0 3px 0 var(--accent); }
+body.in-sub .tabs { display: none; }
+
+/* controls */
+.btn { min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); font-weight: 700; font-size: .9375rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn.danger { color: var(--late); border-color: var(--late); }
+.btn.block { width: 100%; }
+.btn.sm { min-height: 40px; padding: 0 12px; font-size: .875rem; }
+.row-btns { display: flex; flex-wrap: wrap; gap: 10px; }
+.datebar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: center; }
+.datebar input { min-width: 0; grid-column: 1 / -1; order: -1; }
+.datebar .btn { min-width: 0; padding: 0 8px; }
+input, select, textarea { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 1rem; }
+textarea { min-height: 84px; resize: vertical; }
+.field { display: grid; gap: 6px; min-width: 0; }
+.lbl { font-size: .875rem; font-weight: 700; }
+.hint { font-size: .8125rem; color: var(--muted); }
+.err { font-size: .9375rem; color: var(--late); font-weight: 700; }
+.sr { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-weight: 700; cursor: pointer; }
+.chip[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+
+/* sections and grids */
+.group { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; min-width: 0; }
+.group h2 { color: var(--accent); }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; min-width: 0; }
+.grid2 > * { min-width: 0; }
+.wide { grid-column: 1 / -1; }
+.list { display: grid; gap: 10px; min-width: 0; }
+.sec-h { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-top: 4px; }
+.cnt { font-size: .875rem; color: var(--muted); font-weight: 700; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; min-width: 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 2px; min-width: 0; }
+.tile b { font-size: 1.625rem; font-weight: 800; line-height: 1.15; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.tile span { font-size: .8125rem; color: var(--muted); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { font-size: .8125rem; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--soft); color: var(--ink); font-variant-numeric: tabular-nums; }
+.badge.due { background: var(--due-bg); color: var(--due); }
+.badge.soon { background: var(--soon-bg); color: var(--soon); }
+.badge.late { background: var(--late-bg); color: var(--late); }
+.badge.paid { color: var(--accent); }
+.alert { width: 100%; text-align: start; border: 1px solid var(--due); background: var(--due-bg); color: var(--ink); border-radius: 12px; padding: 12px 14px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; font-weight: 700; font-size: .9375rem; }
+.alert.soft { border-color: var(--line); background: var(--surface); }
+.alert .go { color: var(--accent); white-space: nowrap; }
+.empty { border: 1px dashed var(--line); border-radius: 12px; padding: 22px 16px; text-align: center; color: var(--muted); }
+.note { background: var(--soft); border-radius: 12px; padding: 12px 14px; font-size: .9375rem; line-height: 1.75; }
+.species-line { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+
+/* case cards */
+.case { width: 100%; text-align: start; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; display: grid; gap: 6px; cursor: pointer; min-width: 0; font-size: .9375rem; }
+.case.is-late { border-color: var(--late); }
+.case.is-today { border-color: var(--due); }
+.case.is-tomorrow { border-color: var(--soon); }
+.case .r1 { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; min-width: 0; }
+.case .name { font-weight: 800; font-size: 1rem; overflow-wrap: anywhere; min-width: 0; }
+.case time { color: var(--muted); font-size: .875rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.case .meta { color: var(--muted); font-size: .875rem; overflow-wrap: anywhere; }
+.case .dx { overflow-wrap: anywhere; }
+
+/* stat bars */
+.sprow { display: grid; grid-template-columns: minmax(64px, 110px) minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 6px 0; font-size: .9375rem; }
+.sprow .val { font-variant-numeric: tabular-nums; color: var(--muted); font-size: .875rem; white-space: nowrap; }
+.bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; }
+
+/* detail */
+.dl { display: grid; grid-template-columns: minmax(0, 38%) minmax(0, 1fr); gap: 10px 14px; margin: 0; }
+.dl dt { color: var(--muted); font-size: .875rem; }
+.dl dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-weight: 600; }
+.dtitle { font-size: 1.375rem; font-weight: 800; overflow-wrap: anywhere; }
+.photo { max-width: 100%; max-height: 320px; border-radius: 10px; border: 1px solid var(--line); object-fit: contain; display: block; }
+.confirm-box { border-color: var(--late); }
+.confirm-box p { color: var(--late); font-weight: 700; }
+
+/* form bar */
+.subbar { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.subbar h2 { font-size: 1.125rem; }
+.formbar { position: sticky; bottom: 0; background: var(--surface); border-top: 1px solid var(--line); margin: 0 -16px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); display: grid; gap: 8px; z-index: 4; }
+.formbar .row-btns { }
+.remain { font-weight: 800; color: var(--accent); font-variant-numeric: tabular-nums; }
+.photo-box { display: grid; gap: 10px; justify-items: start; }
+
+/* toast */
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 80px; z-index: 9; background: var(--ink); color: var(--surface); padding: 10px 16px; border-radius: 10px; font-weight: 700; font-size: .9375rem; max-width: min(92vw, 520px); text-align: center; opacity: 0; pointer-events: none; transition: opacity .2s; }
+body.in-sub .toast { bottom: 20px; }
+.toast.show { opacity: 1; }
+.toast.bad { background: var(--late); color: #fff; }
+@media (prefers-color-scheme: dark) { :root:not([data-hyv-theme="light"]) .toast.bad { color: #1a0d0b; } }
+:root[data-hyv-theme="dark"] .toast.bad { color: #1a0d0b; }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+@media (min-width: 640px) { .wrap { padding-top: 22px; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <h1>دفتر الحالات</h1>
+    <p class="sub">د. أحمد فايد · الكشف اليومي</p>
+  </div>
+  <button class="btn primary" id="newBtn" data-act="new">+ حالة جديدة</button>
+</header>
+
+<div class="store-warn" id="storeWarn" role="alert" hidden>
+  المتصفح ده مش بيحفظ الحالات على الجهاز. افتح الرابط في Chrome مباشرة عشان الحالات تتحفظ.
+</div>
+
+<main class="wrap">
+
+  <!-- DAY -->
+  <section id="v-day" class="view" aria-label="حالات اليوم">
+    <div class="datebar">
+      <button class="btn" data-act="shift" data-n="-1">اليوم اللي قبله</button>
+      <input type="date" id="dayPick" aria-label="اختار اليوم">
+      <button class="btn" data-act="shift" data-n="1">اليوم اللي بعده</button>
+    </div>
+    <p class="lead"><b id="dayLabel"></b> <button class="btn sm" id="todayBtn" data-act="today">النهارده</button></p>
+    <div id="dayAlert" class="list"></div>
+    <div class="tiles" id="dayTiles"></div>
+    <div class="species-line" id="daySpecies"></div>
+    <h2 class="sec-h"><span>حالات اليوم</span><span class="cnt" id="dayCount"></span></h2>
+    <div id="dayList" class="list"></div>
+  </section>
+
+  <!-- SEARCH -->
+  <section id="v-search" class="view" hidden aria-label="بحث">
+    <div class="group">
+      <label class="field"><span class="lbl">ابحث</span>
+        <input type="search" id="q" placeholder="اسم المالك، التليفون، المكان، التشخيص"></label>
+      <div class="grid2">
+        <label class="field"><span class="lbl">نوع الحيوان</span><select id="spSel"></select></label>
+        <label class="field"><span class="lbl">التشخيص فيه كلمة</span>
+          <input type="search" id="dxQ" placeholder="اكتب كلمة من التشخيص"></label>
+      </div>
+      <div><button class="btn sm" data-act="clearSearch">امسح البحث</button></div>
+    </div>
+    <p class="hint" id="searchCount"></p>
+    <div id="searchList" class="list"></div>
+  </section>
+
+  <!-- FOLLOW-UPS -->
+  <section id="v-follow" class="view" hidden aria-label="المتابعات">
+    <div id="followList" class="view"></div>
+  </section>
+
+  <!-- SUMMARY -->
+  <section id="v-sum" class="view" hidden aria-label="الملخص">
+    <div class="datebar">
+      <button class="btn" data-act="shift" data-n="-1">اليوم اللي قبله</button>
+      <input type="date" id="sumPick" aria-label="اختار اليوم">
+      <button class="btn" data-act="shift" data-n="1">اليوم اللي بعده</button>
+    </div>
+    <h2 id="sumTitle"></h2>
+    <div class="tiles" id="sumTiles"></div>
+    <div class="group">
+      <h2>حسب نوع الحيوان</h2>
+      <div id="sumSp"></div>
+    </div>
+    <div class="group">
+      <h2 id="monthTitle"></h2>
+      <div class="tiles" id="sumMonth"></div>
+    </div>
+  </section>
+
+  <!-- DATA -->
+  <section id="v-data" class="view" hidden aria-label="النسخ الاحتياطي">
+    <div class="note">
+      <b>البيانات محفوظة على الجهاز ده بس.</b> مفيش سيرفر ومفيش حساب.
+      لو الموبايل اتغيّر أو المتصفح اتمسح، الحالات هتروح. اعمل نسخة احتياطية (JSON) كل أسبوع على الأقل، واحفظها بره الجهاز.
+    </div>
+    <div class="group">
+      <h2>الحالات المحفوظة</h2>
+      <p id="dataCount"></p>
+      <p class="hint" id="backupLine"></p>
+    </div>
+    <div class="group">
+      <h2>تصدير</h2>
+      <p class="hint">ملف Excel (CSV) بيفتح بالعربي في Excel. ونسخة JSON دي اللي تقدر ترجعها بعدين.</p>
+      <div class="grid2">
+        <button class="btn primary" data-act="csv">تصدير Excel (CSV)</button>
+        <button class="btn" data-act="json">نسخة احتياطية (JSON)</button>
+      </div>
+    </div>
+    <div class="group">
+      <h2>استعادة نسخة</h2>
+      <p class="hint">اختار ملف JSON اتعمل من الدفتر. الحالات اللي فيه هتتضاف للي عندك، واللي بنفس الرقم هيتحدّث.</p>
+      <div><label class="btn" for="restoreFile">اختار ملف النسخة</label>
+        <input type="file" id="restoreFile" class="sr" accept="application/json,.json"></div>
+      <div id="restorePanel"></div>
+    </div>
+  </section>
+
+  <!-- FORM -->
+  <section id="v-form" class="view" hidden aria-label="حالة">
+    <div class="subbar">
+      <button class="btn" data-act="back-form">رجوع</button>
+      <h2 id="formTitle">حالة جديدة</h2>
+    </div>
+
+    <div class="group">
+      <h2>وقت الكشف</h2>
+      <label class="field"><span class="lbl">التاريخ والوقت</span>
+        <input type="datetime-local" id="f-dt"></label>
+      <p class="hint">بيتحط أوتوماتيك. غيّره لو محتاج.</p>
+    </div>
+
+    <div class="group">
+      <h2>المالك والمكان</h2>
+      <div class="grid2">
+        <label class="field"><span class="lbl">اسم المالك *</span>
+          <input type="text" id="f-owner" autocomplete="off"></label>
+        <label class="field"><span class="lbl">التليفون</span>
+          <input type="tel" id="f-phone" inputmode="tel" autocomplete="off"></label>
+        <label class="field wide"><span class="lbl">المكان / العزبة</span>
+          <input type="text" id="f-place" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>الحيوان</h2>
+      <div class="field"><span class="lbl">نوع الحيوان *</span>
+        <div class="chips" role="group" aria-label="نوع الحيوان">
+          <button type="button" class="chip" data-act="pickSp" data-val="بقر" aria-pressed="false">بقر</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="جاموس" aria-pressed="false">جاموس</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="غنم" aria-pressed="false">غنم</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="ماعز" aria-pressed="false">ماعز</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="خيول" aria-pressed="false">خيول</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="جمال" aria-pressed="false">جمال</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="دواجن" aria-pressed="false">دواجن</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="كلاب" aria-pressed="false">كلاب</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="قطط" aria-pressed="false">قطط</button>
+          <button type="button" class="chip" data-act="pickSp" data-val="أخرى" aria-pressed="false">أخرى</button>
+        </div>
+      </div>
+      <label class="field" id="spOtherWrap" hidden><span class="lbl">اكتب نوع الحيوان</span>
+        <input type="text" id="f-spOther" autocomplete="off"></label>
+      <div class="grid2">
+        <label class="field"><span class="lbl">العدد (راس)</span>
+          <input type="number" id="f-count" min="1" step="1" inputmode="numeric"></label>
+        <label class="field"><span class="lbl">السن</span>
+          <input type="text" id="f-age" placeholder="مثلا: سنتين"></label>
+        <label class="field"><span class="lbl">الجنس</span>
+          <select id="f-sex">
+            <option value="">ما اتحددش</option>
+            <option value="ذكر">ذكر</option>
+            <option value="أنثى">أنثى</option>
+            <option value="غير معروف">غير معروف</option>
+          </select></label>
+        <label class="field"><span class="lbl">رقم الحيوان / الأذن</span>
+          <input type="text" id="f-tag" autocomplete="off"></label>
+      </div>
+    </div>
+
+    <div class="group">
+      <h2>الكشف</h2>
+      <label class="field"><span class="lbl">الشكوى</span>
+        <textarea id="f-complaint" rows="2"></textarea></label>
+      <div class="grid2">
+        <label class="field"><span class="lbl">الحرارة (درجة مئوية)</span>
+          <input type="number" id="f-temp" step="0.1" inputmode="decimal"></label>
+      </div>
+      <label class="field"><span class="lbl">الفحص والعلامات</span>
+        <textarea id="f-signs" rows="3"></textarea></label>
+    </div>
+
+    <div class="group">
+      <h2>التشخيص والعلاج</h2>
+      <label class="field"><span class="lbl">التشخيص</span>
+        <input type="text" id="f-dx" autocomplete="off"></label>
+      <label class="field"><span class="lbl">العلاج والأدوية والجرعة</span>
+        <textarea id="f-tx" rows="3"></textarea>
+        <span class="hint">اكتب اللي إنت عملته بالظبط. التطبيق بيسجّل بس.</span></label>
+    </div>
+
+    <div class="group">
+      <h2>الحساب والمتابعة</h2>
+      <div class="grid2">
+        <label class="field"><span class="lbl">الأجر (جنيه)</span>
+          <input type="number" id="f-fee" min="0" step="any" inputmode="decimal"></label>
+        <label class="field"><span class="lbl">المدفوع (جنيه)</span>
+          <input type="number" id="f-paid" min="0" step="any" inputmode="decimal"></label>
+      </div>
+      <p class="remain" id="remain"></p>
+      <label class="field"><span class="lbl">موعد المتابعة</span>
+        <input type="date" id="f-follow"></label>
+      <label class="field"><span class="lbl">ملاحظات</span>
+        <textarea id="f-notes" rows="2"></textarea></label>
+    </div>
+
+    <div class="group">
+      <h2>صورة (اختياري)</h2>
+      <div class="photo-box">
+        <div id="photoBox"></div>
+        <div class="row-btns">
+          <label class="btn" for="f-photo">اختار صورة</label>
+          <button class="btn danger" id="photoRm" data-act="photoRm" hidden>امسح الصورة</button>
+        </div>
+        <input type="file" id="f-photo" class="sr" accept="image/*">
+      </div>
+    </div>
+
+    <div class="formbar">
+      <p class="err" id="formErr" role="alert"></p>
+      <div class="row-btns">
+        <button class="btn primary" data-act="save" style="flex:1">احفظ الحالة</button>
+        <button class="btn" data-act="back-form">إلغاء</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- DETAIL -->
+  <section id="v-detail" class="view" hidden aria-label="تفاصيل الحالة">
+    <div class="subbar"><button class="btn" data-act="back-detail">رجوع</button></div>
+    <div id="detailBody" class="view"></div>
+  </section>
+
+</main>
+
+<nav class="tabs" id="tabs" aria-label="التنقل">
+  <div class="tabs-in">
+    <button data-go="day">اليوم</button>
+    <button data-go="search">بحث</button>
+    <button data-go="follow">المتابعات</button>
+    <button data-go="sum">الملخص</button>
+    <button data-go="data">النسخ</button>
+  </div>
+</nav>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var KEY = 'daftar-al-halat-v1';
+  var BKEY = 'daftar-al-halat-backup';
+  var SPECIES = ['بقر', 'جاموس', 'غنم', 'ماعز', 'خيول', 'جمال', 'دواجن', 'كلاب', 'قطط', 'أخرى'];
+  var MONTHS = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  var WEEKDAYS = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+  var FK = ['dt', 'owner', 'phone', 'place', 'count', 'age', 'sex', 'tag', 'complaint', 'temp', 'signs', 'dx', 'tx', 'fee', 'paid', 'follow', 'notes'];
+  var TAB_VIEWS = ['day', 'search', 'follow', 'sum', 'data'];
+
+  var cases = [];
+  var storageOK = true;
+  var S = { day: '', view: 'day', from: 'day', editId: null, detailId: null, formSp: '', photo: '', pending: null, delConfirm: false };
+
+  function $(s) { return document.querySelector(s); }
+  function $$(s) { return Array.prototype.slice.call(document.querySelectorAll(s)); }
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function keyOf(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function todayKey() { return keyOf(new Date()); }
+  function parseKey(k) { var p = k.split('-'); return new Date(+p[0], +p[1] - 1, +p[2], 12); }
+  function addDays(k, n) { var d = parseKey(k); d.setDate(d.getDate() + n); return keyOf(d); }
+  function dayNum(k) { var p = k.split('-'); return Math.round(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 864e5); }
+  function longLabel(k) { var d = parseKey(k); return WEEKDAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear(); }
+  function shortLabel(k) { var d = parseKey(k); return d.getDate() + ' ' + MONTHS[d.getMonth()]; }
+  function nowDT() { var d = new Date(); return keyOf(d) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function dayOf(c) { return c.dt.slice(0, 10); }
+  function timeOf(c) { return c.dt.slice(11, 16); }
+  function fmt(n) { return Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 2 }); }
+  function newId() { return 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+  function findCase(id) { for (var i = 0; i < cases.length; i++) { if (cases[i].id === id) return cases[i]; } return null; }
+  function dueOf(c) { return c.fee == null ? null : Math.max(0, (Number(c.fee) || 0) - (Number(c.paid) || 0)); }
+  function isCase(c) {
+    return c && typeof c === 'object' && c.id != null && typeof c.dt === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(c.dt) && typeof c.owner === 'string';
+  }
+  function clean(c) {
+    return Object.assign({}, c, {
+      id: String(c.id),
+      photo: (typeof c.photo === 'string' && c.photo.indexOf('data:image/') === 0) ? c.photo : ''
+    });
+  }
+
+  /* ---------- storage ---------- */
+  try { localStorage.setItem('__t', '1'); localStorage.removeItem('__t'); } catch (e) { storageOK = false; }
+
+  function loadCases() {
+    if (!storageOK) return;
+    var raw = null;
+    try { raw = localStorage.getItem(KEY); } catch (e) { storageOK = false; return; }
+    if (!raw) { cases = []; return; }
+    try {
+      var arr = JSON.parse(raw);
+      cases = Array.isArray(arr) ? arr.filter(isCase).map(clean) : [];
+    } catch (e) {
+      cases = [];
+      try { localStorage.setItem(KEY + '-unreadable', raw); } catch (e2) { /* ignore */ }
+      setTimeout(function () { toast('في مشكلة في الحفظ القديم. اتعمل نسخة منه احتياطي.', true); }, 300);
+    }
+  }
+
+  function commit(next) {
+    if (storageOK) {
+      try { localStorage.setItem(KEY, JSON.stringify(next)); }
+      catch (e) { toast('المساحة اللي على الجهاز ملانة. صدّر نسخة احتياطية وامسح صور قديمة.', true); return false; }
+    }
+    cases = next;
+    return true;
+  }
+
+  function setBackupDate(k) {
+    if (!storageOK) return;
+    try { localStorage.setItem(BKEY, k); } catch (e) { /* ignore */ }
+  }
+  function lastBackup() {
+    if (!storageOK) return '';
+    try { return localStorage.getItem(BKEY) || ''; } catch (e) { return ''; }
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer = null;
+  function toast(msg, bad) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (bad ? ' bad' : '');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = 'toast'; }, 2800);
+  }
+
+  /* ---------- summaries ---------- */
+  function followInfo(c) {
+    if (!c.follow) return null;
+    var d = dayNum(c.follow) - dayNum(todayKey());
+    if (d < 0) return { cls: 'late', text: 'متابعة فاتت · ' + shortLabel(c.follow), state: 'late' };
+    if (d === 0) return { cls: 'due', text: 'متابعة النهارده', state: 'today' };
+    if (d === 1) return { cls: 'soon', text: 'متابعة بكرة', state: 'tomorrow' };
+    return { cls: '', text: 'متابعة ' + shortLabel(c.follow), state: 'later' };
+  }
+  function followCounts() {
+    var r = { late: 0, today: 0, tomorrow: 0 };
+    cases.forEach(function (c) {
+      var f = followInfo(c);
+      if (!f) return;
+      if (f.state === 'late') r.late++;
+      else if (f.state === 'today') r.today++;
+      else if (f.state === 'tomorrow') r.tomorrow++;
+    });
+    return r;
+  }
+  function summarize(list) {
+    var s = { n: list.length, animals: 0, sp: {}, paid: 0, due: 0 };
+    list.forEach(function (c) {
+      var a = Number(c.count) || 1;
+      s.animals += a;
+      var k = c.species || 'غير محدد';
+      if (!s.sp[k]) s.sp[k] = { n: 0, animals: 0 };
+      s.sp[k].n++;
+      s.sp[k].animals += a;
+      s.paid += Number(c.paid) || 0;
+      var d = dueOf(c);
+      if (d) s.due += d;
+    });
+    return s;
+  }
+  function allSpecies() {
+    var out = [];
+    SPECIES.forEach(function (s) { if (s !== 'أخرى') out.push(s); });
+    cases.forEach(function (c) { if (c.species && out.indexOf(c.species) < 0) out.push(c.species); });
+    return out;
+  }
+  function tiles(items) {
+    return items.map(function (it) {
+      return '<div class="tile"><b>' + esc(it[1]) + '</b><span>' + esc(it[0]) + '</span></div>';
+    }).join('');
+  }
+  function spBadges(sp) {
+    return Object.keys(sp).sort(function (a, b) { return sp[b].n - sp[a].n; }).map(function (k) {
+      return '<span class="badge">' + esc(k) + ' <b>' + sp[k].n + '</b></span>';
+    }).join('');
+  }
+  function speciesBars(s) {
+    var keys = Object.keys(s.sp).sort(function (a, b) { return s.sp[b].n - s.sp[a].n; });
+    if (!keys.length) return '';
+    var max = s.sp[keys[0]].n;
+    return keys.map(function (k) {
+      var pct = Math.round(s.sp[k].n / max * 100);
+      return '<div class="sprow"><span>' + esc(k) + '</span><span class="bar"><i style="width:' + pct + '%"></i></span>' +
+        '<span class="val">' + s.sp[k].n + ' حالة · ' + s.sp[k].animals + ' راس</span></div>';
+    }).join('');
+  }
+  function empty(msg) { return '<div class="empty">' + esc(msg) + '</div>'; }
+
+  function card(c, opts) {
+    var due = dueOf(c);
+    var f = followInfo(c);
+    var cls = 'case';
+    if (f && f.state === 'late') cls += ' is-late';
+    if (f && f.state === 'today') cls += ' is-today';
+    if (f && f.state === 'tomorrow') cls += ' is-tomorrow';
+    var sub = [c.species, c.count != null ? c.count + ' راس' : '', c.place].filter(Boolean).join(' · ');
+    var dx = c.dx ? 'التشخيص: ' + c.dx : (c.complaint ? 'الشكوى: ' + c.complaint : 'لسه من غير تشخيص');
+    var pay = '';
+    if (c.fee != null) {
+      if (due > 0) pay = '<span class="badge due">باقي ' + fmt(due) + ' جنيه</span>';
+      else if (Number(c.fee) === 0) pay = '<span class="badge">بدون أجر</span>';
+      else pay = '<span class="badge paid">اتدفع كامل</span>';
+    }
+    var fb = f ? '<span class="badge ' + f.cls + '">' + esc(f.text) + '</span>' : '';
+    var when = (opts && opts.showDate ? shortLabel(dayOf(c)) + ' · ' : '') + timeOf(c);
+    return '<button class="' + cls + '" data-act="open" data-id="' + esc(c.id) + '">' +
+      '<span class="r1"><span class="name">' + esc(c.owner) + '</span><time>' + esc(when) + '</time></span>' +
+      (sub ? '<span class="meta">' + esc(sub) + '</span>' : '') +
+      '<span class="dx">' + esc(dx) + '</span>' +
+      ((pay || fb) ? '<span class="badges">' + pay + fb + '</span>' : '') +
+      '</button>';
+  }
+
+  /* ---------- views ---------- */
+  function go(v) {
+    S.view = v;
+    ['day', 'search', 'follow', 'sum', 'data', 'form', 'detail'].forEach(function (x) {
+      var el = document.getElementById('v-' + x);
+      if (el) el.hidden = (x !== v);
+    });
+    var tab = TAB_VIEWS.indexOf(v) >= 0;
+    document.body.classList.toggle('in-sub', !tab);
+    $('#newBtn').hidden = !tab;
+    $$('#tabs [data-go]').forEach(function (b) {
+      if (b.getAttribute('data-go') === v) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
+    });
+    renderView(v);
+    window.scrollTo(0, 0);
+  }
+  function renderCurrent() {
+    if (S.view !== 'form') renderView(S.view);
+  }
+  function renderView(v) {
+    if (v === 'day') renderDay();
+    else if (v === 'search') renderSearch();
+    else if (v === 'follow') renderFollow();
+    else if (v === 'sum') renderSum();
+    else if (v === 'data') renderData();
+    else if (v === 'detail') renderDetail();
+  }
+  function setFrom() {
+    if (S.view !== 'detail' && S.view !== 'form') S.from = S.view;
+  }
+
+  function renderDay() {
+    $('#dayPick').value = S.day;
+    $('#dayLabel').textContent = longLabel(S.day) + (S.day === todayKey() ? ' · النهارده' : '');
+    $('#todayBtn').hidden = S.day === todayKey();
+    var list = cases.filter(function (c) { return dayOf(c) === S.day; })
+      .sort(function (a, b) { return a.dt.localeCompare(b.dt); });
+    var s = summarize(list);
+    $('#dayTiles').innerHTML = tiles([['الحالات', s.n], ['محصّل (جنيه)', fmt(s.paid)], ['باقي (جنيه)', fmt(s.due)]]);
+    $('#daySpecies').innerHTML = list.length ? spBadges(s.sp) : '';
+    $('#dayCount').textContent = list.length ? s.animals + ' راس' : '';
+
+    var fc = followCounts();
+    var alerts = '';
+    if (fc.today || fc.tomorrow || fc.late) {
+      alerts += '<button class="alert" data-go="follow"><span>متابعات النهارده <b>' + fc.today + '</b> · بكرة <b>' + fc.tomorrow + '</b>' +
+        (fc.late ? ' · فاتت <b>' + fc.late + '</b>' : '') + '</span><span class="go">اعرضها</span></button>';
+    }
+    var lb = lastBackup();
+    if (cases.length && (!lb || dayNum(todayKey()) - dayNum(lb) >= 7)) {
+      alerts += '<button class="alert soft" data-go="data"><span>ما عملتش نسخة احتياطية من فترة.</span><span class="go">اعمل نسخة</span></button>';
+    }
+    $('#dayAlert').innerHTML = alerts;
+    $('#dayList').innerHTML = list.length ? list.map(function (c) { return card(c); }).join('')
+      : empty(cases.length ? 'مفيش حالات في اليوم ده.' : 'لسه ما سجلتش أي حالة. اضغط "حالة جديدة" فوق لما تبدأ.');
+  }
+
+  function renderSearch() {
+    var sel = $('#spSel');
+    var cur = sel.value;
+    var all = allSpecies();
+    sel.innerHTML = '<option value="">كل الأنواع</option>' + all.map(function (s) {
+      return '<option value="' + esc(s) + '">' + esc(s) + '</option>';
+    }).join('');
+    sel.value = all.indexOf(cur) >= 0 ? cur : '';
+    var q = $('#q').value.trim().toLowerCase();
+    var dx = $('#dxQ').value.trim().toLowerCase();
+    var sp = sel.value;
+    var list = cases.filter(function (c) {
+      var hay = [c.owner, c.phone, c.place, c.complaint, c.dx].join(' ').toLowerCase();
+      if (q && hay.indexOf(q) < 0) return false;
+      if (sp && c.species !== sp) return false;
+      if (dx && String(c.dx || '').toLowerCase().indexOf(dx) < 0) return false;
+      return true;
+    }).sort(function (a, b) { return b.dt.localeCompare(a.dt); });
+    $('#searchCount').textContent = (q || sp || dx) ? 'لقيت ' + list.length + ' حالة' : 'كل الحالات: ' + cases.length;
+    $('#searchList').innerHTML = list.length ? list.map(function (c) { return card(c, { showDate: true }); }).join('')
+      : empty('مفيش حالات بالبحث ده.');
+  }
+
+  function renderFollow() {
+    var today = todayKey();
+    var tom = addDays(today, 1);
+    var withF = cases.filter(function (c) { return !!c.follow; })
+      .sort(function (a, b) { return a.follow.localeCompare(b.follow) || a.dt.localeCompare(b.dt); });
+    var groups = [
+      ['late', 'متأخرة · فاتت مواعيدها'],
+      ['today', 'النهارده · ' + longLabel(today)],
+      ['tomorrow', 'بكرة · ' + longLabel(tom)],
+      ['later', 'بعد كده']
+    ];
+    var html = '';
+    groups.forEach(function (g) {
+      var items = withF.filter(function (c) { return followInfo(c).state === g[0]; });
+      if (!items.length) return;
+      html += '<section class="group"><h2>' + esc(g[1]) + ' <span class="cnt">' + items.length + '</span></h2>' +
+        '<div class="list">' + items.map(function (c) { return card(c, { showDate: false }); }).join('') + '</div></section>';
+    });
+    $('#followList').innerHTML = html || empty('مفيش متابعات مواعيدها قربت. لما تحط موعد متابعة في أي حالة هتظهر هنا.');
+  }
+
+  function renderSum() {
+    $('#sumPick').value = S.day;
+    var list = cases.filter(function (c) { return dayOf(c) === S.day; });
+    var s = summarize(list);
+    $('#sumTitle').textContent = longLabel(S.day) + (S.day === todayKey() ? ' · النهارده' : '');
+    $('#sumTiles').innerHTML = tiles([['الحالات', s.n], ['الراس', s.animals], ['محصّل (جنيه)', fmt(s.paid)], ['باقي (جنيه)', fmt(s.due)]]);
+    $('#sumSp').innerHTML = speciesBars(s) || '<p class="hint">مفيش حالات في اليوم ده.</p>';
+    var mk = S.day.slice(0, 7);
+    var ms = summarize(cases.filter(function (c) { return dayOf(c).slice(0, 7) === mk; }));
+    $('#monthTitle').textContent = 'الشهر ده · ' + MONTHS[parseKey(S.day).getMonth()] + ' ' + S.day.slice(0, 4);
+    $('#sumMonth').innerHTML = tiles([['الحالات', ms.n], ['محصّل (جنيه)', fmt(ms.paid)], ['باقي (جنيه)', fmt(ms.due)]]);
+  }
+
+  function renderData() {
+    var n = cases.length;
+    var txt = 'لسه مفيش حالات محفوظة.';
+    if (n) {
+      var sorted = cases.slice().sort(function (a, b) { return a.dt.localeCompare(b.dt); });
+      txt = 'عندك ' + n + ' حالة. أول حالة كانت ' + shortLabel(dayOf(sorted[0])) + '، وآخر حالة ' + shortLabel(dayOf(sorted[n - 1])) + '.';
+    }
+    $('#dataCount').textContent = txt;
+    var lb = lastBackup();
+    $('#backupLine').textContent = lb ? 'آخر نسخة احتياطية اتعملت يوم ' + shortLabel(lb) + '.' : 'لسه ما عملتش نسخة احتياطية.';
+    var p = $('#restorePanel');
+    if (S.pending) {
+      p.innerHTML = '<div class="group confirm-box"><p>الملف فيه ' + S.pending.length + ' حالة. هنضيفها للدفتر، والحالات اللي بنفس الرقم هتتحدّث. تكمل؟</p>' +
+        '<div class="row-btns"><button class="btn primary" data-act="restore-yes">أيوه، ادمجها</button>' +
+        '<button class="btn" data-act="restore-no">لا</button></div></div>';
+    } else {
+      p.innerHTML = '';
+    }
+  }
+
+  function renderDetail() {
+    var c = findCase(S.detailId);
+    if (!c) { go(S.from || 'day'); return; }
+    var E = '<span class="hint">ما اتكتبش</span>';
+    function row(k, v) { return '<dt>' + esc(k) + '</dt><dd>' + ((v === '' || v === null || v === undefined) ? E : esc(v)) + '</dd>'; }
+    function sec(title, rows) { return '<section class="group"><h2>' + esc(title) + '</h2><dl class="dl">' + rows.join('') + '</dl></section>'; }
+    var due = dueOf(c);
+    var f = followInfo(c);
+    var html = '<section class="group"><p class="hint">' + esc(longLabel(dayOf(c))) + ' · ' + esc(timeOf(c)) + '</p>' +
+      '<h2 class="dtitle">' + esc(c.owner) + '</h2>' +
+      (f ? '<div class="badges"><span class="badge ' + f.cls + '">' + esc(f.text) + '</span></div>' : '') + '</section>';
+    html += sec('المالك والمكان', [row('التليفون', c.phone), row('المكان / العزبة', c.place)]);
+    html += sec('الحيوان', [
+      row('النوع', c.species),
+      row('العدد', c.count != null ? c.count + ' راس' : ''),
+      row('السن', c.age), row('الجنس', c.sex), row('الرقم / الأذن', c.tag)
+    ]);
+    html += sec('الكشف', [
+      row('الشكوى', c.complaint),
+      row('الحرارة', c.temp != null ? c.temp + ' درجة' : ''),
+      row('الفحص والعلامات', c.signs)
+    ]);
+    html += sec('التشخيص والعلاج', [row('التشخيص', c.dx), row('العلاج والأدوية والجرعة', c.tx)]);
+    html += sec('الحساب والمتابعة', [
+      row('الأجر', c.fee != null ? fmt(c.fee) + ' جنيه' : ''),
+      row('المدفوع', c.paid != null ? fmt(c.paid) + ' جنيه' : ''),
+      row('الباقي', due != null ? fmt(due) + ' جنيه' : ''),
+      row('موعد المتابعة', c.follow ? longLabel(c.follow) : ''),
+      row('ملاحظات', c.notes)
+    ]);
+    if (c.photo) html += '<section class="group"><h2>الصورة</h2><img class="photo" src="' + esc(c.photo) + '" alt="صورة الحالة"></section>';
+    if (S.delConfirm) {
+      html += '<section class="group confirm-box"><p>الحالة دي هتتمسح نهائياً. متأكد؟</p>' +
+        '<div class="row-btns"><button class="btn danger" data-act="del-yes" data-id="' + esc(c.id) + '">أيوه، امسحها</button>' +
+        '<button class="btn" data-act="del-no">لا، رجوع</button></div></section>';
+    } else {
+      html += '<div class="row-btns"><button class="btn primary" data-act="edit" data-id="' + esc(c.id) + '">تعديل الحالة</button>' +
+        '<button class="btn danger" data-act="del-ask" data-id="' + esc(c.id) + '">امسح الحالة</button></div>';
+    }
+    $('#detailBody').innerHTML = html;
+  }
+
+  /* ---------- case form ---------- */
+  function openForm(id) {
+    var c = id ? findCase(id) : null;
+    setFrom();
+    S.editId = c ? c.id : null;
+    FK.forEach(function (k) {
+      var el = document.getElementById('f-' + k);
+      el.value = c ? (c[k] == null ? '' : c[k]) : (k === 'dt' ? nowDT() : '');
+    });
+    if (!c) {
+      S.formSp = '';
+      $('#f-spOther').value = '';
+    } else if (c.species === 'أخرى' || c.species === 'غير محدد') {
+      S.formSp = 'أخرى'; $('#f-spOther').value = c.species === 'أخرى' ? '' : c.species;
+    } else if (SPECIES.indexOf(c.species) >= 0) {
+      S.formSp = c.species; $('#f-spOther').value = '';
+    } else {
+      S.formSp = 'أخرى'; $('#f-spOther').value = c.species || '';
+    }
+    S.photo = c && c.photo ? c.photo : '';
+    $('#formTitle').textContent = c ? 'تعديل الحالة' : 'حالة جديدة';
+    $('#formErr').textContent = '';
+    renderSpecies();
+    renderPhoto();
+    updateRemain();
+    go('form');
+  }
+
+  function renderSpecies() {
+    $$('[data-act="pickSp"]').forEach(function (b) {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-val') === S.formSp));
+    });
+    $('#spOtherWrap').hidden = S.formSp !== 'أخرى';
+  }
+
+  function renderPhoto() {
+    var box = $('#photoBox');
+    box.innerHTML = '';
+    if (S.photo) {
+      var img = document.createElement('img');
+      img.className = 'photo';
+      img.alt = 'صورة الحالة';
+      img.src = S.photo;
+      box.appendChild(img);
+    } else {
+      box.innerHTML = '<span class="hint">ما فيش صورة.</span>';
+    }
+    $('#photoRm').hidden = !S.photo;
+  }
+
+  function updateRemain() {
+    var fv = $('#f-fee').value, pv = $('#f-paid').value;
+    var fe = fv === '' ? null : Number(fv);
+    var pa = pv === '' ? 0 : Number(pv);
+    if (fe === null || Number.isNaN(fe)) $('#remain').textContent = 'اكتب الأجر عشان يتحسب الباقي.';
+    else $('#remain').textContent = 'الباقي: ' + fmt(Math.max(0, fe - (Number.isNaN(pa) ? 0 : pa))) + ' جنيه';
+  }
+
+  function parseNum(s) {
+    if (s === '') return null;
+    var n = Number(String(s).replace(',', '.'));
+    return Number.isFinite(n) ? n : NaN;
+  }
+
+  function saveForm() {
+    var errs = [];
+    function v(k) { return document.getElementById('f-' + k).value.trim(); }
+    var owner = v('owner');
+    if (!owner) errs.push('اكتب اسم المالك.');
+    var species = S.formSp === 'أخرى' ? ($('#f-spOther').value.trim() || 'أخرى') : S.formSp;
+    if (!species) errs.push('اختار نوع الحيوان.');
+    var dt = v('dt');
+    if (!dt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(dt)) errs.push('حدد التاريخ والوقت.');
+    var count = parseNum(v('count'));
+    if (count !== null && (Number.isNaN(count) || count < 1 || Math.floor(count) !== count)) errs.push('العدد لازم يكون رقم صحيح من 1 فما فوق.');
+    var temp = parseNum(v('temp'));
+    if (temp !== null && (Number.isNaN(temp) || temp < 0)) errs.push('الحرارة لازم تكون رقم.');
+    var fee = parseNum(v('fee'));
+    if (fee !== null && (Number.isNaN(fee) || fee < 0)) errs.push('الأجر لازم يكون رقم صحيح.');
+    var paid = parseNum(v('paid'));
+    if (paid !== null && (Number.isNaN(paid) || paid < 0)) errs.push('المدفوع لازم يكون رقم صحيح.');
+    var follow = v('follow');
+    if (follow && !/^\d{4}-\d{2}-\d{2}$/.test(follow)) errs.push('موعد المتابعة مش تاريخ صحيح.');
+    if (errs.length) {
+      $('#formErr').innerHTML = errs.map(esc).join('<br>');
+      var first = document.getElementById('v-form');
+      first.scrollIntoView ? $('#formErr').scrollIntoView({ block: 'center' }) : null;
+      return;
+    }
+    var old = S.editId ? findCase(S.editId) : null;
+    var now = new Date().toISOString();
+    var obj = {
+      id: old ? old.id : newId(),
+      dt: dt, owner: owner, phone: v('phone'), place: v('place'), species: species,
+      count: count, age: v('age'), sex: document.getElementById('f-sex').value, tag: v('tag'),
+      complaint: v('complaint'), temp: temp, signs: v('signs'), dx: v('dx'), tx: v('tx'),
+      fee: fee, paid: paid, follow: follow, notes: v('notes'),
+      photo: S.photo || '',
+      created: old ? old.created : now, updated: now
+    };
+    var next = old ? cases.map(function (c) { return c.id === old.id ? obj : c; }) : cases.concat([obj]);
+    if (!commit(next)) return;
+    if (old) {
+      toast('اتعدلت الحالة');
+      S.detailId = old.id;
+      S.delConfirm = false;
+      go('detail');
+    } else {
+      toast('اتحفظت الحالة');
+      S.day = dayOf(obj);
+      go('day');
+    }
+  }
+
+  function openDetail(id) {
+    setFrom();
+    S.detailId = id;
+    S.delConfirm = false;
+    go('detail');
+  }
+
+  function deleteCase(id) {
+    var next = cases.filter(function (c) { return c.id !== id; });
+    if (!commit(next)) return;
+    S.delConfirm = false;
+    S.detailId = null;
+    toast('اتمسحت الحالة');
+    go(S.from || 'day');
+  }
+
+  function onPhoto(input) {
+    var f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var max = 800;
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var k = Math.min(1, max / Math.max(w, h));
+        var cv = document.createElement('canvas');
+        cv.width = Math.max(1, Math.round(w * k));
+        cv.height = Math.max(1, Math.round(h * k));
+        cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+        S.photo = cv.toDataURL('image/jpeg', 0.7);
+        renderPhoto();
+      };
+      img.onerror = function () { toast('الصورة دي ماتفتحتش. جرّب صورة تانية.', true); };
+      img.src = r.result;
+    };
+    r.readAsDataURL(f);
+  }
+
+  /* ---------- export / restore ---------- */
+  function download(name, text, type) {
+    var blob = new Blob([text], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(url); a.remove(); }, 2000);
+  }
+
+  function toCSV(list) {
+    var head = ['التاريخ', 'الوقت', 'اسم المالك', 'التليفون', 'المكان / العزبة', 'نوع الحيوان', 'العدد', 'السن', 'الجنس', 'الرقم / الأذن',
+      'الشكوى', 'الحرارة', 'الفحص والعلامات', 'التشخيص', 'العلاج والأدوية والجرعة', 'الأجر', 'المدفوع', 'الباقي', 'موعد المتابعة', 'ملاحظات'];
+    var rows = list.map(function (c) {
+      var due = dueOf(c);
+      return [dayOf(c), timeOf(c), c.owner, c.phone, c.place, c.species, c.count, c.age, c.sex, c.tag,
+        c.complaint, c.temp, c.signs, c.dx, c.tx, c.fee, c.paid, due == null ? '' : due, c.follow, c.notes];
+    });
+    function q(x) { return '"' + String(x === null || x === undefined ? '' : x).replace(/"/g, '""') + '"'; }
+    return '﻿' + [head].concat(rows).map(function (r) { return r.map(q).join(','); }).join('\r\n') + '\r\n';
+  }
+
+  function exportCSV() {
+    if (!cases.length) { toast('مفيش حالات لسه نصدّرها.', true); return; }
+    var sorted = cases.slice().sort(function (a, b) { return a.dt.localeCompare(b.dt); });
+    download('halat-' + todayKey() + '.csv', toCSV(sorted), 'text/csv;charset=utf-8');
+    toast('اتعمل ملف Excel. لو ماتنزلش، جرّب Chrome.');
+  }
+
+  function exportJSON() {
+    var data = { app: 'daftar-al-halat', version: 1, exported: new Date().toISOString(), count: cases.length, cases: cases };
+    download('nusha-daftar-' + todayKey() + '.json', JSON.stringify(data), 'application/json');
+    setBackupDate(todayKey());
+    toast('اتعملت النسخة الاحتياطية.');
+    renderData();
+  }
+
+  function onRestore(input) {
+    var f = input.files && input.files[0];
+    input.value = '';
+    if (!f) return;
+    var r = new FileReader();
+    r.onload = function () {
+      var data = null, arr = null;
+      try { data = JSON.parse(r.result); } catch (e) { data = null; }
+      if (Array.isArray(data)) arr = data;
+      else if (data && Array.isArray(data.cases)) arr = data.cases;
+      var good = arr ? arr.filter(isCase).map(clean) : [];
+      if (!good.length) { toast('الملف ده مش نسخة من الدفتر.', true); return; }
+      S.pending = good;
+      renderData();
+    };
+    r.readAsText(f);
+  }
+
+  function applyRestore() {
+    var map = {};
+    cases.forEach(function (c) { map[c.id] = c; });
+    S.pending.forEach(function (c) { map[c.id] = c; });
+    var next = Object.keys(map).map(function (k) { return map[k]; });
+    var added = next.length - cases.length;
+    if (!commit(next)) return;
+    S.pending = null;
+    toast('اتدمجت النسخة. الحالات دلوقتي ' + cases.length + (added > 0 ? ' (اتضاف ' + added + ')' : '') + '.');
+    renderData();
+  }
+
+  /* ---------- events ---------- */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act],[data-go]') : null;
+    if (!el) return;
+    if (el.hasAttribute('data-go')) { S.delConfirm = false; go(el.getAttribute('data-go')); return; }
+    var a = el.getAttribute('data-act');
+    var id = el.getAttribute('data-id');
+    switch (a) {
+      case 'new': openForm(null); break;
+      case 'open': openDetail(id); break;
+      case 'edit': openForm(id); break;
+      case 'back-form': if (S.editId) openDetail(S.editId); else go(S.from || 'day'); break;
+      case 'back-detail': S.delConfirm = false; go(S.from || 'day'); break;
+      case 'shift': S.day = addDays(S.day, Number(el.getAttribute('data-n'))); renderCurrent(); break;
+      case 'today': S.day = todayKey(); renderCurrent(); break;
+      case 'pickSp': S.formSp = el.getAttribute('data-val'); renderSpecies(); if (S.formSp === 'أخرى') $('#f-spOther').focus(); break;
+      case 'photoRm': S.photo = ''; renderPhoto(); break;
+      case 'save': saveForm(); break;
+      case 'del-ask': S.delConfirm = true; renderDetail(); break;
+      case 'del-no': S.delConfirm = false; renderDetail(); break;
+      case 'del-yes': deleteCase(id); break;
+      case 'clearSearch': $('#q').value = ''; $('#dxQ').value = ''; $('#spSel').value = ''; renderSearch(); break;
+      case 'csv': exportCSV(); break;
+      case 'json': exportJSON(); break;
+      case 'restore-yes': applyRestore(); break;
+      case 'restore-no': S.pending = null; renderData(); break;
+    }
+  });
+
+  document.addEventListener('input', function (e) {
+    var t = e.target.id;
+    if (t === 'q' || t === 'dxQ') renderSearch();
+    else if (t === 'f-fee' || t === 'f-paid') updateRemain();
+  });
+
+  document.addEventListener('change', function (e) {
+    var t = e.target.id;
+    if (t === 'dayPick' || t === 'sumPick') {
+      if (e.target.value) { S.day = e.target.value; renderCurrent(); }
+    } else if (t === 'spSel') renderSearch();
+    else if (t === 'restoreFile') onRestore(e.target);
+    else if (t === 'f-photo') onPhoto(e.target);
+  });
+
+  /* ---------- start ---------- */
+  S.day = todayKey();
+  loadCases();
+  $('#storeWarn').hidden = storageOK;
+  go('day');
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () {
+    navigator.serviceWorker.register('./sw.js').catch(function () { /* the app works without offline cache */ });
+  });
+}
+</script>
+</body>
+</html>
